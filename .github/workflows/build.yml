@@ -1,4 +1,4 @@
-name: Build patched CapCut
+name: Build RNG APK
 
 on:
   workflow_dispatch:
@@ -9,31 +9,38 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rng-apk
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip patch
-        run: unzip -o capcut_telegram_patch.zip -d patch
+      - name: Unzip project
+        working-directory: ${{ github.workspace }}
+        run: unzip -o rng-apk.zip
 
-      - name: Download original APK
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download original -p Capcut-v20_0_0.apk
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
 
-      - name: Apply patch
-        run: python3 patch/apply_to_apk.py Capcut-v20_0_0.apk unsigned.apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
 
-      - name: Align and sign
-        run: |
-          BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
-          $BT/zipalign -p -f 4 unsigned.apk aligned.apk
-          keytool -genkeypair -keystore my.jks -alias key -keyalg RSA -keysize 2048 \
-            -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=Me"
-          $BT/apksigner sign --ks my.jks --ks-pass pass:123456 \
-            --out CapCut-patched.apk aligned.apk
-          $BT/apksigner verify CapCut-patched.apk
+      - run: npm install
+
+      - name: Bundle three.js locally
+        run: cp node_modules/three/build/three.min.js www/three.min.js
+
+      - run: npx cap add android
+      - run: node scripts/patch-android.js
+      - run: npx cap sync android
+
+      - name: Build debug APK
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug
 
       - uses: actions/upload-artifact@v4
         with:
-          name: CapCut-patched
-          path: CapCut-patched.apk
+          name: rng-apk
+          path: rng-apk/android/app/build/outputs/apk/debug/app-debug.apk

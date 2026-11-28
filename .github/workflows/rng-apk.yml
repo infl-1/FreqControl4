@@ -23,24 +23,6 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: unzip -o rng-apk.zip
 
-      - name: Set default server URL
-        env:
-          SERVER_URL: game-server-zibg.onrender.com
-        run: |
-          cat > /tmp/ss.js <<'EOF'
-          const fs = require('fs');
-          const f = 'www/index.html';
-          const url = process.env.SERVER_URL.replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
-          let s = fs.readFileSync(f, 'utf8');
-          const old = "localStorage.getItem('rngS')||''";
-          const n = s.split(old).length - 1;
-          if (n < 1) throw new Error('pattern not found');
-          s = s.split(old).join("localStorage.getItem('rngS')||'" + url + "'");
-          fs.writeFileSync(f, s);
-          console.log('patched', n, 'places ->', url);
-          EOF
-          node /tmp/ss.js
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -49,6 +31,33 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - name: Bake in server URL and hide the server input
+        env:
+          SERVER_URL: game-server-zibg.onrender.com
+        run: |
+          cat > /tmp/ss.js <<'EOF'
+          const fs = require('fs');
+          const f = 'www/index.html';
+          const url = (process.env.SERVER_URL || '').replace(/^\w+:\/\//, '').replace(/\/.*$/, '').replace(/[^\w.:-]/g, '');
+          if (!url) throw new Error('SERVER_URL is empty');
+          let s = fs.readFileSync(f, 'utf8');
+
+          // 1) fixed server address inside the app (ignores any old value saved on the phone)
+          const old = "localStorage.getItem('rngS')||''";
+          const n = s.split(old).length - 1;
+          if (n < 1) throw new Error('server pattern not found');
+          s = s.split(old).join("'" + url + "'");
+
+          // 2) hide the server input box from the online screen
+          const box = "(web?'':'<input id=\"nsv\"";
+          if (!s.includes(box)) throw new Error('server input pattern not found');
+          s = s.replace(box, "(1?'':'<input id=\"nsv\"");
+
+          fs.writeFileSync(f, s);
+          console.log('patched', n, 'places ->', url);
+          EOF
+          node /tmp/ss.js
 
       - run: npm install
 

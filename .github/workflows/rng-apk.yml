@@ -23,6 +23,24 @@ jobs:
         working-directory: ${{ github.workspace }}
         run: unzip -o rng-apk.zip
 
+      - name: Set default server URL
+        env:
+          SERVER_URL: game-server-zibg.onrender.com
+        run: |
+          cat > /tmp/ss.js <<'EOF'
+          const fs = require('fs');
+          const f = 'www/index.html';
+          const url = process.env.SERVER_URL.replace(/^\w+:\/\//, '').replace(/\/.*$/, '');
+          let s = fs.readFileSync(f, 'utf8');
+          const old = "localStorage.getItem('rngS')||''";
+          const n = s.split(old).length - 1;
+          if (n < 1) throw new Error('pattern not found');
+          s = s.split(old).join("localStorage.getItem('rngS')||'" + url + "'");
+          fs.writeFileSync(f, s);
+          console.log('patched', n, 'places ->', url);
+          EOF
+          node /tmp/ss.js
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22

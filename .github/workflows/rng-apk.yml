@@ -43,16 +43,21 @@ jobs:
           if (!url) throw new Error('SERVER_URL is empty');
           let s = fs.readFileSync(f, 'utf8');
 
-          // 1) fixed server address inside the app (ignores any old value saved on the phone)
+          // 1) fixed server address inside the app
           const old = "localStorage.getItem('rngS')||''";
           const n = s.split(old).length - 1;
           if (n < 1) throw new Error('server pattern not found');
           s = s.split(old).join("'" + url + "'");
 
-          // 2) hide the server input box from the online screen
+          // 2) hide the server input box
           const box = "(web?'':'<input id=\"nsv\"";
           if (!s.includes(box)) throw new Error('server input pattern not found');
           s = s.replace(box, "(1?'':'<input id=\"nsv\"");
+
+          // 3) inside the app the page is https://localhost, so it must not count as "web"
+          const w = "const web=/^https?:$/.test(location.protocol);";
+          if (!s.includes(w)) throw new Error('web pattern not found');
+          s = s.replace(w, "const web=0;");
 
           fs.writeFileSync(f, s);
           console.log('patched', n, 'places ->', url);

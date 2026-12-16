@@ -1,11 +1,11 @@
-name: Build SmartCapture mod
-on:
-  push:
-  workflow_dispatch:
+name: Build SmartCaptureFix APK
 
-env:
-  PORT_ZIP: SmartCapture_port_v2.zip
-  APKTOOL_VERSION: 2.9.3
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'SmartCaptureFix.zip'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:
@@ -13,54 +13,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Unzip project
+        run: unzip -o SmartCaptureFix.zip
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: 17
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Prepare inputs (join APK parts + unzip patches)
-        shell: bash
+      - name: Grant execute permission for gradlew
         run: |
-          ls SC_part_* >/dev/null 2>&1 || { echo "ERROR: SC_part_* not found"; ls -la; exit 1; }
-          [ -f "$PORT_ZIP" ] || { echo "ERROR: $PORT_ZIP not found"; ls -la; exit 1; }
-          cat SC_part_* > SmartCapture.apk
-          ls -la SmartCapture.apk
-          unzip -o -q "$PORT_ZIP" -d .
-          test -f port/apply_all.py
-
-      - name: Get apktool
-        shell: bash
-        run: |
-          curl -fsSL -o apktool.jar \
-            "https://github.com/iBotPeaches/Apktool/releases/download/v${APKTOOL_VERSION}/apktool_${APKTOOL_VERSION}.jar"
-
-      - name: Decode APK
-        shell: bash
-        run: java -jar apktool.jar d -f SmartCapture.apk -o SmartCapture
-
-      - name: Apply all patches
-        shell: bash
-        run: python3 port/apply_all.py SmartCapture
+          cd SmartCaptureFix
+          gradle wrapper --gradle-version 8.2 || true
+          chmod +x gradlew || true
 
       - name: Build APK
-        shell: bash
         run: |
-          mkdir -p out
-          java -jar apktool.jar b SmartCapture -o out/unsigned.apk
+          cd SmartCaptureFix
+          gradle assembleDebug --no-daemon
 
-      - name: Align and sign
-        shell: bash
-        run: |
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/zipalign" -f -p 4 out/unsigned.apk out/aligned.apk
-          keytool -genkeypair -keystore debug.jks -storepass android -keypass android \
-            -alias key -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=SmartCaptureMod"
-          "$BT/apksigner" sign --ks debug.jks --ks-pass pass:android --key-pass pass:android \
-            --out out/SmartCapture_mod.apk out/aligned.apk
-          "$BT/apksigner" verify out/SmartCapture_mod.apk
-
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
-          name: SmartCapture-mod
-          path: out/SmartCapture_mod.apk
-          if-no-files-found: error
+          name: SmartCaptureFix-apk
+          path: SmartCaptureFix/app/build/outputs/apk/debug/*.apk

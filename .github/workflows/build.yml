@@ -5,7 +5,7 @@ on:
   push:
     paths:
       - 'SmartMem.zip'
-      - '.github/workflows/build-smartmem.yml'
+      - '.github/workflows/build.yml'
 
 jobs:
   build:

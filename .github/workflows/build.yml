@@ -19,11 +19,15 @@ jobs:
           mkdir -p tmp work
           unzip -q "$ZIP" -d tmp
           mv tmp/*/* work/
+          ls work
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-      - uses: android-actions/setup-android@v3
+      - name: Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
@@ -46,6 +50,7 @@ jobs:
           mkdir -p tmp work
           unzip -q "$ZIP" -d tmp
           mv tmp/*/* work/
+          ls work
       - name: Build
         working-directory: work
         run: |
@@ -53,5 +58,8 @@ jobs:
           BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
           export CC="$BIN/aarch64-linux-android33-clang"
           export STRIP="$BIN/llvm-strip"
-          chmod +x build.sh
-          ./
+          bash build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartMem-Native-module
+          path: work/out/*.zip

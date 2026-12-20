@@ -1,36 +1,57 @@
-name: Build YTGuard
+name: Build SmartMem
 on:
+  workflow_dispatch:
   push:
     paths:
-      - 'YTGuard.zip'
+      - 'smartmem*.zip'
       - '.github/workflows/build.yml'
-  workflow_dispatch:
+
 jobs:
-  build:
+  app:
+    name: Panel APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
+      - name: Unzip
+        run: |
+          ZIP=$(ls smartmem*.zip | sort -V | tail -1)
+          echo "Using $ZIP"
+          mkdir -p tmp work
+          unzip -q "$ZIP" -d tmp
+          mv tmp/*/* work/
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
+      - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
-
-      - name: Unzip project
-        run: |
-          rm -rf work && mkdir work
-          unzip -q YTGuard.zip -d work
-          DIR=$(dirname "$(find work -name settings.gradle.kts | head -1)")
-          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
-
-      - name: Build
-        run: cd "$PROJECT_DIR" && gradle :app:assembleRelease --no-daemon --stacktrace
-
+      - run: gradle assembleDebug --no-daemon
+        working-directory: work/panel
       - uses: actions/upload-artifact@v4
         with:
-          name: YTGuard-apk
-          path: work/**/app/build/outputs/apk/release/*.apk
+          name: SmartMem-panel-apk
+          path: work/panel/app/build/outputs/apk/debug/*.apk
+
+  module:
+    name: KernelSU module
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip
+        run: |
+          ZIP=$(ls smartmem*.zip | sort -V | tail -1)
+          echo "Using $ZIP"
+          mkdir -p tmp work
+          unzip -q "$ZIP" -d tmp
+          mv tmp/*/* work/
+      - name: Build
+        working-directory: work
+        run: |
+          NDK="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          BIN="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC="$BIN/aarch64-linux-android33-clang"
+          export STRIP="$BIN/llvm-strip"
+          chmod +x build.sh
+          ./

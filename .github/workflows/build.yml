@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - 'smartmem*.zip'
+      - 'smartmem-v0_21.zip'
       - '.github/workflows/build.yml'
 
 jobs:

@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Unzip
         run: |
           ZIP=$(ls smartmem*.zip | sort -V | tail -1)
@@ -20,19 +21,39 @@ jobs:
           unzip -q "$ZIP" -d tmp
           mv tmp/*/* work/
           ls work
+
+      - name: Patch missing appLabel
+        run: |
+          cat > work/panel/app/src/main/java/com/smartmem/AppLabel.kt <<'EOF'
+          package com.smartmem
+
+          import android.content.pm.PackageManager
+
+          fun appLabel(pm: PackageManager, pkg: String): String =
+              try {
+                  pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+              } catch (e: Exception) {
+                  pkg
+              }
+          EOF
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
+
       - name: Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.9
+
       - run: gradle assembleDebug --no-daemon
         working-directory: work/panel
+
       - uses: actions/upload-artifact@v4
         with:
           name: SmartMem-panel-apk
@@ -43,6 +64,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Unzip
         run: |
           ZIP=$(ls smartmem*.zip | sort -V | tail -1)
@@ -51,6 +73,7 @@ jobs:
           unzip -q "$ZIP" -d tmp
           mv tmp/*/* work/
           ls work
+
       - name: Build
         working-directory: work
         run: |
@@ -59,6 +82,7 @@ jobs:
           export CC="$BIN/aarch64-linux-android33-clang"
           export STRIP="$BIN/llvm-strip"
           bash build.sh
+
       - uses: actions/upload-artifact@v4
         with:
           name: SmartMem-Native-module
